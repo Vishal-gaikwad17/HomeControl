@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Home Automation</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0c10;
+      --card: #111318;
+      --border: #1e2330;
+      --green: #00e676;
+      --green-dim: #00b85a;
+      --red: #ff3d57;
+      --red-dim: #cc1f37;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --accent: #00e676;
+      --glow-green: 0 0 18px #00e67660, 0 0 40px #00e67630;
+      --glow-red: 0 0 18px #ff3d5760, 0 0 40px #ff3d5730;
+    }
+
+    body {
+      background: var(--bg);
+      font-family: 'Rajdhani', sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 0 40px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,230,118,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,230,118,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Radial glow top */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -150px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 400px;
+      background: radial-gradient(ellipse, rgba(0,230,118,0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 480px;
+      padding: 40px 20px 20px;
+      text-align: center;
+    }
+
+    .header-badge {
+      display: inline-block;
+      background: rgba(0,230,118,0.08);
+      border: 1px solid rgba(0,230,118,0.25);
+      color: var(--green);
+      font-family: 'Orbitron', monospace;
+      font-size: 10px;
+      letter-spacing: 3px;
+      padding: 5px 14px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(22px, 6vw, 32px);
+      font-weight: 900;
+      color: var(--green);
+      letter-spacing: 2px;
+      text-shadow: 0 0 30px rgba(0,230,118,0.5);
+      line-height: 1.1;
+    }
+
+    .ip-tag {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 1px;
+      font-family: 'Orbitron', monospace;
+    }
+
+    .ip-tag span {
+      color: rgba(0,230,118,0.6);
+    }
+
+    /* Status indicator */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,230,118,0.06);
+      border: 1px solid rgba(0,230,118,0.15);
+      border-radius: 8px;
+      padding: 8px 16px;
+      margin: 16px 20px 0;
+      width: calc(100% - 40px);
+      max-width: 440px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--green);
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 1px;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 480px;
+      padding: 24px 20px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Device card */
+    .device-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+
+    .device-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(0,230,118,0.3), transparent);
+    }
+
+    .device-card.active-on {
+      border-color: rgba(0,230,118,0.3);
+      box-shadow: 0 0 30px rgba(0,230,118,0.06);
+    }
+
+    .device-card.active-off {
+      border-color: rgba(255,61,87,0.3);
+      box-shadow: 0 0 30px rgba(255,61,87,0.06);
+    }
+
+    .device-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .device-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .device-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      transition: all 0.3s;
+    }
+
+    .device-icon.on {
+      background: rgba(0,230,118,0.1);
+      border-color: rgba(0,230,118,0.3);
+      box-shadow: 0 0 12px rgba(0,230,118,0.2);
+    }
+
+    .device-icon.off {
+      background: rgba(255,61,87,0.08);
+      border-color: rgba(255,61,87,0.2);
+    }
+
+    .device-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text);
+    }
+
+    .device-subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* State badge */
+    .state-badge {
+      font-family: 'Orbitron', monospace;
+      font-size: 10px;
+      letter-spacing: 2px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 700;
+      transition: all 0.3s;
+    }
+
+    .state-badge.on {
+      background: rgba(0,230,118,0.15);
+      color: var(--green);
+      border: 1px solid rgba(0,230,118,0.3);
+      box-shadow: var(--glow-green);
+    }
+
+    .state-badge.off {
+      background: rgba(255,61,87,0.1);
+      color: var(--red);
+      border: 1px solid rgba(255,61,87,0.25);
+    }
+
+    /* Buttons */
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .ctrl-btn {
+      position: relative;
+      padding: 16px 10px;
+      border: none;
+      border-radius: 14px;
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      overflow: hidden;
+    }
+
+    .ctrl-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0);
+      transition: background 0.15s;
+    }
+
+    .ctrl-btn:active::after {
+      background: rgba(255,255,255,0.1);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-on {
+      background: linear-gradient(135deg, var(--green), var(--green-dim));
+      color: #001a0d;
+      box-shadow: 0 4px 20px rgba(0,230,118,0.35), inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+
+    .btn-on:hover {
+      box-shadow: var(--glow-green), 0 4px 20px rgba(0,230,118,0.5);
+      transform: translateY(-2px);
+    }
+
+    .btn-off {
+      background: linear-gradient(135deg, var(--red), var(--red-dim));
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(255,61,87,0.35), inset 0 1px 0 rgba(255,255,255,0.15);
+    }
+
+    .btn-off:hover {
+      box-shadow: var(--glow-red), 0 4px 20px rgba(255,61,87,0.5);
+      transform: translateY(-2px);
+    }
+
+    .btn-on.active-state {
+      box-shadow: var(--glow-green), 0 4px 20px rgba(0,230,118,0.6);
+      transform: translateY(-1px);
+    }
+
+    .btn-off.active-state {
+      box-shadow: var(--glow-red), 0 4px 20px rgba(255,61,87,0.6);
+      transform: translateY(-1px);
+    }
+
+    .btn-icon {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 6px;
+    }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1a1d25;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 24px;
+      font-family: 'Orbitron', monospace;
+      font-size: 12px;
+      letter-spacing: 1px;
+      color: var(--text);
+      z-index: 100;
+      transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.35s;
+      opacity: 0;
+      white-space: nowrap;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast.success { border-color: rgba(0,230,118,0.4); color: var(--green); }
+    .toast.error { border-color: rgba(255,61,87,0.4); color: var(--red); }
+
+    footer {
+      position: relative;
+      z-index: 1;
+      margin-top: 32px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: 'Orbitron', monospace;
+      letter-spacing: 1px;
+    }
+
+    footer span { color: rgba(0,230,118,0.5); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-badge">ESP32 Controller</div>
+  <h1>🏠 HOME<br>AUTOMATION</h1>
+  <div class="ip-tag">CONNECTED · <span id="ip-display">10.142.147.237</span></div>
+</header>
+
+<div class="status-bar">
+  <div class="status-dot"></div>
+  <div class="status-text">SYSTEM ONLINE · ESP32 ACTIVE</div>
+</div>
+
+<main>
+
+  <!-- LIGHT CARD -->
+  <div class="device-card" id="light-card">
+    <div class="device-header">
+      <div class="device-info">
+        <div class="device-icon" id="light-icon">💡</div>
+        <div>
+          <div class="device-name">LIGHT</div>
+          <div class="device-subtitle">GPIO 27 · Relay 1</div>
+        </div>
+      </div>
+      <div class="state-badge off" id="light-badge">OFF</div>
+    </div>
+    <div class="btn-group">
+      <button class="ctrl-btn btn-on" onclick="sendCommand('/light/on', 'light', true)">
+        <span class="btn-icon">⚡</span>TURN ON
+      </button>
+      <button class="ctrl-btn btn-off" onclick="sendCommand('/light/off', 'light', false)">
+        <span class="btn-icon">✕</span>TURN OFF
+      </button>
+    </div>
+  </div>
+
+  <!-- FAN CARD -->
+  <div class="device-card" id="fan-card">
+    <div class="device-header">
+      <div class="device-info">
+        <div class="device-icon" id="fan-icon">🌀</div>
+        <div>
+          <div class="device-name">FAN</div>
+          <div class="device-subtitle">GPIO 26 · Relay 2</div>
+        </div>
+      </div>
+      <div class="state-badge off" id="fan-badge">OFF</div>
+    </div>
+    <div class="btn-group">
+      <button class="ctrl-btn btn-on" onclick="sendCommand('/fan/on', 'fan', true)">
+        <span class="btn-icon">⚡</span>TURN ON
+      </button>
+      <button class="ctrl-btn btn-off" onclick="sendCommand('/fan/off', 'fan', false)">
+        <span class="btn-icon">✕</span>TURN OFF
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  BUILT FOR ESP32 · <span>SID</span> · 2026
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const ESP_IP = "10.142.147.237";
+
+  const state = { light: null, fan: null };
+
+  function updateUI(device, isOn) {
+    state[device] = isOn;
+
+    const card   = document.getElementById(`${device}-card`);
+    const badge  = document.getElementById(`${device}-badge`);
+    const icon   = document.getElementById(`${device}-icon`);
+
+    badge.textContent = isOn ? "ON" : "OFF";
+    badge.className   = `state-badge ${isOn ? 'on' : 'off'}`;
+    icon.className    = `device-icon ${isOn ? 'on' : 'off'}`;
+    card.className    = `device-card ${isOn ? 'active-on' : 'active-off'}`;
+  }
+
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  async function sendCommand(path, device, isOn) {
+    const url = `http://${ESP_IP}${path}`;
+    try {
+      const res = await fetch(url, { mode: 'no-cors' });
+      updateUI(device, isOn);
+      const label = device.charAt(0).toUpperCase() + device.slice(1);
+      showToast(`${label} turned ${isOn ? 'ON' : 'OFF'}`, isOn ? 'success' : 'error');
+    } catch (err) {
+      // no-cors won't throw on success with ESP32
+      updateUI(device, isOn);
+      const label = device.charAt(0).toUpperCase() + device.slice(1);
+      showToast(`${label} → ${isOn ? 'ON' : 'OFF'}`, isOn ? 'success' : 'error');
+    }
+  }
+</script>
+
+</body>
+</html>
